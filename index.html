@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolarTrack Pro – Monitoring Console</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+:root{
+  --navy:#02060f; --navy2:#071a3d; --blue:#2f7bff; --sky:#38bdf8;
+  --bg:#05080f; --card:#0b1220; --line:#16284a; --text:#e6efff; --mute:#8aa4d6;
+  --ok:#38bdf8; --bad:#ff5a6a;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--text);display:flex;min-height:100vh}
+aside{width:250px;flex:0 0 250px;background:linear-gradient(180deg,#000000,#071a3d);border-right:1px solid var(--line);color:#b9d0ff;padding:22px 16px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:1.15rem;margin-bottom:22px}
+.brand svg{width:30px;height:30px}
+.nav a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:#b9d0ff;text-decoration:none;font-size:.92rem}
+.nav a.active,.nav a:hover{background:rgba(47,123,255,.22);color:#fff}
+.side-foot{margin-top:auto;font-size:.75rem;color:#6f8cc4;line-height:1.5}
+.nav svg{width:18px;height:18px}
+.content{flex:1;min-width:0}
+.topbar{background:#000;border-bottom:1px solid var(--line);padding:14px 28px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+.topbar h1{margin:0;font-size:1.2rem;color:#fff}
+.topbar p{margin:2px 0 0;color:var(--mute);font-size:.8rem}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+select,input,button,.btn{font:inherit;font-size:.86rem;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#0b1220;color:var(--text)}
+input{width:80px}
+button,.btn{cursor:pointer}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}
+button.primary:hover{background:#1d5fd6}
+button.ghost:hover,.btn:hover{background:#12234a}
+button:disabled{opacity:.55;cursor:not-allowed}
+.pill{display:flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;background:#2a0c12;color:var(--bad);font-size:.8rem;font-weight:600}
+.pill.on{background:#06233a;color:var(--ok)}
+.pill i{width:8px;height:8px;border-radius:50%;background:currentColor}
+main{padding:24px 28px;max-width:1500px;margin:0 auto}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.kpi .top{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:.78rem;text-transform:uppercase;letter-spacing:.05em;font-weight:600}
+.kpi .ic{width:34px;height:34px;border-radius:9px;background:#10244d;color:var(--sky);display:grid;place-items:center}
+.kpi .ic svg{width:18px;height:18px}
+.kpi .val{font-size:1.9rem;font-weight:700;margin-top:10px;color:#fff}
+.kpi .val small{font-size:.9rem;color:var(--mute);font-weight:500;margin-left:4px}
+.row{display:grid;grid-template-columns:2fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:1000px){.row{grid-template-columns:1fr}}
+@media(max-width:800px){aside{display:none}.topbar{padding:14px 16px}main{padding:18px 16px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:0 1px 3px rgba(0,0,0,.5);min-width:0}
+.card h2{margin:0 0 4px;font-size:1rem;color:#fff}
+.card .desc{margin:0 0 14px;color:var(--mute);font-size:.8rem}
+.chart-wrap{height:300px;position:relative}
+.dial{position:relative;width:200px;height:200px;max-width:100%;margin:18px auto;border-radius:50%;background:radial-gradient(circle,#0b1220 0%,#0a1630 68%,#0f2552 100%);border:2px solid #2f7bff;box-shadow:inset 0 0 0 8px #050a15}
+.dial .m{position:absolute;width:18px;height:18px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 5px rgba(47,123,255,.3);transform:translate(-50%,-50%);transition:all .35s;z-index:2}
+.dial:before,.dial:after{content:"";position:absolute;background:#1d3a75}
+.dial:before{left:50%;top:8px;bottom:8px;width:1px}
+.dial:after{top:50%;left:8px;right:8px;height:1px}
+.dial-label{position:absolute;font-size:.68rem;color:var(--mute);font-weight:600}
+.dial-label.n{top:10px;left:50%;transform:translateX(-50%)}
+.dial-label.s{bottom:10px;left:50%;transform:translateX(-50%)}
+.dial-label.w{left:10px;top:50%;transform:translateY(-50%)}
+.dial-label.e{right:10px;top:50%;transform:translateY(-50%)}
+.orientation-values{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}
+.orientation-values div{background:#08101f;border:1px solid var(--line);border-radius:9px;padding:10px;text-align:center}
+.orientation-values span{display:block;color:var(--mute);font-size:.72rem;text-transform:uppercase}
+.orientation-values strong{display:block;color:#fff;font-size:1.15rem;margin-top:3px}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 12px}
+.section-head h2{font-size:1rem;color:#fff;margin:0}
+.section-head span{font-size:.78rem;color:var(--mute)}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:.84rem}
+th,td{padding:11px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--mute);background:#08101f}
+tbody tr:last-child td{border-bottom:0}
+.empty{text-align:center;color:var(--mute);padding:24px}
+.note{margin-top:14px;color:var(--mute);font-size:.76rem;line-height:1.5}
+footer{text-align:center;padding:20px;color:var(--mute);font-size:.76rem}
+@media(max-width:560px){.controls{width:100%}.controls select{flex:1;min-width:130px}.topbar{align-items:flex-start}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi{padding:13px}.kpi .val{font-size:1.5rem}.chart-wrap{height:250px}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><circle cx="16" cy="16" r="6" fill="#38bdf8"/><g stroke="#8bdcff" stroke-width="2" stroke-linecap="round"><path d="M16 2v4M16 26v4M2 16h4M26 16h4M6.1 6.1 9 9M23 23l2.9 2.9M25.9 6.1 23 9M9 23l-2.9 2.9"/></g></svg>
+    SolarTrack Pro
+  </div>
+  <nav class="nav">
+    <a class="active" href="#dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="13" y="10" width="8" height="11" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/></svg>Dashboard</a>
+    <a href="#analytics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 6-7"/></svg>Live Analytics</a>
+    <a href="#orientation"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/></svg>Panel Orientation</a>
+    <a href="#logs"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3h8l4 4v14H4V3h4Z"/><path d="M8 12h8M8 16h8M8 8h4"/></svg>Data Logs</a>
+  </nav>
+  <div class="side-foot">Dual-axis solar tracking<br> LDR sensors · ACS712 current sensor<br><br>Monitoring interface</div>
+</aside>
+
+<div class="content">
+  <header class="topbar">
+    <div>
+      <h1>Monitoring Console</h1>
+      <p>Automatic Solar Tracking &amp; Real-Time Current Observation</p>
+    </div>
+    <div class="controls">
+      <select id="mode" aria-label="Data source">
+        <option value="demo">Demo (simulated)</option>
+        <option value="serial">USB Arduino (Web Serial)</option>
+        <option value="server">Python server</option>
+      </select>
+      <button class="primary" id="startBtn">Start Monitoring</button>
+      <button class="ghost" id="stopBtn">Stop</button>
+      <button class="ghost" id="csvBtn">Export CSV</button>
+      <div class="pill" id="statusPill"><i></i><span id="statusText">Offline</span></div>
+    </div>
+  </header>
+
+  <main id="dashboard">
+    <section class="kpis" aria-label="Live measurements">
+      <div class="kpi"><div class="top"><span>Panel Current</span><span class="ic">↯</span></div><div class="val" id="cur">-- <small>A</small></div></div>
+      <div class="kpi"><div class="top"><span>Peak Current</span><span class="ic">⌁</span></div><div class="val" id="peak">-- <small>A</small></div></div>
+      <div class="kpi"><div class="top"><span>Average Current</span><span class="ic">∿</span></div><div class="val" id="avg">-- <small>A</small></div></div>
+      <div class="kpi"><div class="top"><span>Azimuth</span><span class="ic">◉</span></div><div class="val" id="az">-- <small>deg</small></div></div>
+      <div class="kpi"><div class="top"><span>Elevation</span><span class="ic">↟</span></div><div class="val" id="el">-- <small>deg</small></div></div>
+    </section>
+
+    <section class="row">
+      <article class="card" id="analytics">
+        <h2>Real-Time Current Analytics</h2>
+        <p class="desc">Live solar panel current readings over time</p>
+        <div class="chart-wrap"><canvas id="currentChart"></canvas></div>
+      </article>
+      <article class="card" id="orientation">
+        <h2>Panel Orientation</h2>
+        <p class="desc">Live dual-axis tracker position</p>
+        <div class="dial" aria-label="Panel orientation indicator">
+          <span class="dial-label n">N</span><span class="dial-label s">S</span>
+          <span class="dial-label w">W</span><span class="dial-label e">E</span>
+          <div class="m" id="marker" style="left:50%;top:50%"></div>
+        </div>
+        <div class="orientation-values">
+          <div><span>Azimuth</span><strong id="azDetail">--°</strong></div>
+          <div><span>Elevation</span><strong id="elDetail">--°</strong></div>
+        </div>
+        <p class="note">The marker is a visual representation of the measured panel orientation.</p>
+      </article>
+    </section>
+
+    <div class="section-head" id="logs"><h2>Recent Data Logs</h2><span id="sampleCount">0 samples recorded</span></div>
+    <article class="card table-wrap">
+      <table>
+        <thead><tr><th>Time (s)</th><th>Current (A)</th><th>Azimuth (°)</th><th>Elevation (°)</th></tr></thead>
+        <tbody id="logBody"><tr><td class="empty" colspan="4">No readings yet. Start monitoring to collect data.</td></tr></tbody>
+      </table>
+    </article>
+    <p class="note">Arduino serial format: send one comma-separated line per sample: <strong>current,azimuth,elevation</strong> (for example, <code>0.85,92,76</code>) at 9600 baud. Python server mode expects JSON from <code>/api/data</code> in the form <code>{"latest":{"i":0.85,"az":92,"el":76}}</code>.</p>
+  </main>
+  <footer>SolarTrack Pro · Automatic Solar Tracking &amp; Real-Time Current Observation System</footer>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const MAX_CHART_POINTS = 120;
+const MAX_LOG_ROWS = 12;
+let rows = [];
+let timer = null;
+let port = null;
+let reader = null;
+let running = false;
+let startTime = Date.now();
+
+const chart = new Chart($('currentChart'), {
+  type: 'line',
+  data: {
+    labels: [],
+    datasets: [{
+      label: 'Current (A)',
+      data: [],
+      borderColor: '#38a3ff',
+      backgroundColor: 'rgba(47,123,255,.22)',
+      fill: true,
+      tension: .3,
+      pointRadius: 0,
+      borderWidth: 2
+    }]
+  },
+  options: {
+    responsive: true,
+    maintainAspectRatio: false,
+    animation: false,
+    interaction: { intersect: false, mode: 'index' },
+    scales: {
+      x: { title: { display: true, text: 'Time (seconds)', color: '#8aa4d6' }, ticks: { color: '#8aa4d6', maxTicksLimit: 10 }, grid: { color: '#14233f' } },
+      y: { beginAtZero: true, title: { display: true, text: 'Current (A)', color: '#8aa4d6' }, ticks: { color: '#8aa4d6' }, grid: { color: '#14233f' } }
+    },
+    plugins: { legend: { labels: { color: '#b9d0ff' } } }
+  }
+});
+
+function setStatus(on, message) {
+  $('statusPill').classList.toggle('on', on);
+  $('statusText').textContent = message;
+}
+
+function updateLog(t, current, azimuth, elevation) {
+  const body = $('logBody');
+  if (body.querySelector('.empty')) body.innerHTML = '';
+  const tr = document.createElement('tr');
+  [Number(t).toFixed(2), Number(current).toFixed(3), Number(azimuth).toFixed(1), Number(elevation).toFixed(1)].forEach(value => {
+    const td = document.createElement('td');
+    td.textContent = value;
+    tr.appendChild(td);
+  });
+  body.prepend(tr);
+  while (body.children.length > MAX_LOG_ROWS) body.removeChild(body.lastChild);
+}
+
+function addSample(current, azimuth, elevation) {
+  if (![current, azimuth, elevation].every(Number.isFinite)) return;
+  const t = (Date.now() - startTime) / 1000;
+  rows.push([t.toFixed(2), current, azimuth, elevation]);
+
+  const values = rows.map(row => row[1]);
+  $('cur').innerHTML = `${current.toFixed(3)} <small>A</small>`;
+  $('peak').innerHTML = `${Math.max(...values).toFixed(3)} <small>A</small>`;
+  $('avg').innerHTML = `${(values.reduce((sum, value) => sum + value, 0) / values.length).toFixed(3)} <small>A</small>`;
+  $('az').innerHTML = `${azimuth.toFixed(1)} <small>deg</small>`;
+  $('el').innerHTML = `${elevation.toFixed(1)} <small>deg</small>`;
+  $('azDetail').textContent = `${azimuth.toFixed(1)}°`;
+  $('elDetail').textContent = `${elevation.toFixed(1)}°`;
+
+  const x = Math.max(8, Math.min(92, 50 + (azimuth - 90) / 90 * 42));
+  const y = Math.max(8, Math.min(92, 50 - (elevation - 90) / 90 * 42));
+  $('marker').style.left = `${x}%`;
+  $('marker').style.top = `${y}%`;
+
+  const recent = rows.slice(-MAX_CHART_POINTS);
+  chart.data.labels = recent.map(row => Number(row[0]).toFixed(0));
+  chart.data.datasets[0].data = recent.map(row => row[1]);
+  chart.update('none');
+  updateLog(t, current, azimuth, elevation);
+  $('sampleCount').textContent = `${rows.length} sample${rows.length === 1 ? '' : 's'} recorded`;
+}
+
+function handleLine(line) {
+  const parts = line.trim().split(',').map(Number);
+  if (parts.length === 3 && parts.every(Number.isFinite)) addSample(parts[0], parts[1], parts[2]);
+}
+
+function startDemo() {
+  setStatus(true, 'Demo running');
+  timer = setInterval(() => {
+    const t = (Date.now() - startTime) / 1000;
+    const current = Math.max(0, 1.1 * Math.sin(t / 25) + 0.05 * Math.random());
+    const azimuth = 90 + 40 * Math.sin(t / 40);
+    const elevation = 90 + 20 * Math.cos(t / 40);
+    addSample(current, azimuth, elevation);
+  }, 500);
+}
+
+async function startSerial() {
+  if (!('serial' in navigator)) {
+    setStatus(false, 'Web Serial unavailable');
+    alert('USB serial requires a supported browser such as Chrome or Edge, usually over HTTPS or localhost.');
+    return;
+  }
+  try {
+    port = await navigator.serial.requestPort();
+    if (!running) return;
+    await port.open({ baudRate: 9600 });
+    if (!running) { await port.close(); port = null; return; }
+    setStatus(true, 'Arduino connected');
+    const decoder = new TextDecoderStream();
+    const pipeClosed = port.readable.pipeTo(decoder.writable).catch(() => {});
+    reader = decoder.readable.getReader();
+    let buffer = '';
+    while (running) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += value;
+      const lines = buffer.split('\n');
+      buffer = lines.pop();
+      lines.forEach(handleLine);
+    }
+    reader.releaseLock();
+    reader = null;
+    await pipeClosed;
+  } catch (error) {
+    console.error(error);
+    if (running) setStatus(false, 'Serial error');
+  }
+}
+
+function startServer() {
+  setStatus(true, 'Connecting to server');
+  timer = setInterval(async () => {
+    try {
+      const response = await fetch('/api/data', { cache: 'no-store' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      if (data.latest) addSample(Number(data.latest.i), Number(data.latest.az), Number(data.latest.el));
+      setStatus(true, 'Python server connected');
+    } catch (error) {
+      setStatus(false, 'Server offline');
+    }
+  }, 500);
+}
+
+async function stopAll() {
+  running = false;
+  if (timer) { clearInterval(timer); timer = null; }
+  try { if (reader) { await reader.cancel(); reader = null; } } catch (error) {}
+  try { if (port) { await port.close(); port = null; } } catch (error) {}
+  setStatus(false, 'Stopped');
+}
+
+function resetDashboard() {
+  rows = [];
+  startTime = Date.now();
+  chart.data.labels = [];
+  chart.data.datasets[0].data = [];
+  chart.update();
+  ['cur', 'peak', 'avg', 'az', 'el'].forEach(id => $(id).innerHTML = `-- <small>${({cur:'A',peak:'A',avg:'A',az:'deg',el:'deg'})[id]}</small>`);
+  $('azDetail').textContent = $('elDetail').textContent = '--°';
+  $('marker').style.left = $('marker').style.top = '50%';
+  $('logBody').innerHTML = '<tr><td class="empty" colspan="4">No readings yet. Start monitoring to collect data.</td></tr>';
+  $('sampleCount').textContent = '0 samples recorded';
+}
+
+$('startBtn').addEventListener('click', async () => {
+  await stopAll();
+  resetDashboard();
+  running = true;
+  const mode = $('mode').value;
+  if (mode === 'demo') startDemo();
+  else if (mode === 'serial') startSerial();
+  else startServer();
+});
+
+$('stopBtn').addEventListener('click', stopAll);
+
+$('csvBtn').addEventListener('click', () => {
+  if (!rows.length) {
+    alert('There are no readings to export yet. Start monitoring first.');
+    return;
+  }
+  const csv = [
+    'time_s,current_A,azimuth_deg,elevation_deg',
+    ...rows.map(row => row.map(value => typeof value === 'number' ? value.toFixed(4) : value).join(','))
+  ].join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'solartrack_pro_log.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+});
+
+window.addEventListener('beforeunload', () => {
+  if (timer) clearInterval(timer);
+  if (reader) reader.cancel().catch(() => {});
+  if (port) port.close().catch(() => {});
+});
+</script>
+</body>
+</html>
